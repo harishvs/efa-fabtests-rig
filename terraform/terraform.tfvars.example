@@ -1,0 +1,13 @@
+# Optional. Everything has a default; copy to terraform.tfvars only to override.
+# instance_type = "c5n.9xlarge"
+# region        = "us-east-1"
+# ttl_minutes   = 240
+
+# Use an existing public subnet instead of creating a VPC:
+# subnet_id = "subnet-xxxxxxxxxxxxxxxxx"
+
+# SSH from a specific CIDR instead of this machine's auto-detected public IP:
+# ssh_cidr = "203.0.113.7/32"
+
+# Or SSH over private IPs from a machine in the same VPC (needs subnet_id):
+# ssh_source_sg_id = "sg-xxxxxxxxxxxxxxxxx"

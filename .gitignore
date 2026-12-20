@@ -1,8 +1,12 @@
-.terraform/
-.terraform.lock.hcl
-*.tfstate
-*.tfstate.*
-*.tfplan
-*.plan
-terraform.tfvars
+# Terraform
+terraform/.terraform/
+terraform/.terraform.lock.hcl
+terraform/*.tfstate
+terraform/*.tfstate.*
+terraform/*.tfplan
+terraform/*.plan
+terraform/terraform.tfvars
+# Generated SSH key
+*.pem
+# Test output
 results/

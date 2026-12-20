@@ -1,5 +1,0 @@
-# Copy to terraform.tfvars and fill in. terraform.tfvars is gitignored.
-subnet_id        = "subnet-xxxxxxxxxxxxxxxxx"
-ssh_source_sg_id = "sg-xxxxxxxxxxxxxxxxx"
-# instance_type  = "c5n.9xlarge"
-# ttl_minutes    = 240
