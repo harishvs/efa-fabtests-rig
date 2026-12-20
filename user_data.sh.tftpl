@@ -1,0 +1,61 @@
+#!/bin/bash
+# First-boot setup for the Curvine EFA rig. Log: /var/log/rig-setup.log
+set -euxo pipefail
+exec > >(tee -a /var/log/rig-setup.log) 2>&1
+
+# --- 1. Hard time limit, survives reboots --------------------------------
+# instance_initiated_shutdown_behavior=terminate, so poweroff == terminate.
+DEADLINE_FILE=/etc/rig-deadline
+[ -f "$DEADLINE_FILE" ] || echo $(( $(date +%s) + ${ttl_minutes} * 60 )) > "$DEADLINE_FILE"
+cat > /usr/local/sbin/rig-deadline.sh <<'EOF'
+#!/bin/bash
+left=$(( ( $(cat /etc/rig-deadline) - $(date +%s) ) / 60 ))
+if [ "$left" -le 0 ]; then /sbin/shutdown -h now "rig TTL reached"; else /sbin/shutdown -h "+$left" "rig TTL"; fi
+EOF
+chmod +x /usr/local/sbin/rig-deadline.sh
+cat > /etc/systemd/system/rig-deadline.service <<'EOF'
+[Unit]
+Description=Terminate rig instance at its deadline
+After=multi-user.target
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/rig-deadline.sh
+[Install]
+WantedBy=multi-user.target
+EOF
+systemctl daemon-reload
+systemctl enable --now rig-deadline.service
+
+# --- 2. Build tools -------------------------------------------------------
+export DEBIAN_FRONTEND=noninteractive
+apt-get update -y
+apt-get install -y build-essential curl gnupg ca-certificates bzip2 pkg-config
+
+# --- 3. EFA installer (GPG-verified) ---------------------------------------
+work=$(mktemp -d /opt/efa-dl.XXXX)
+cd "$work"
+curl -sSfO https://efa-installer.amazonaws.com/aws-efa-installer-latest.tar.gz
+curl -sSfO https://efa-installer.amazonaws.com/aws-efa-installer-latest.tar.gz.sig
+curl -sSfO https://efa-installer.amazonaws.com/aws-efa-installer.key
+export GNUPGHOME=$(mktemp -d)
+gpg --import aws-efa-installer.key
+gpg --fingerprint > fp.txt
+grep -q "4E90 91BC BB97 A96B 26B1  5E59 A054 80B1 DD2D 3CCC" fp.txt
+gpg --verify aws-efa-installer-latest.tar.gz.sig aws-efa-installer-latest.tar.gz
+tar xzf aws-efa-installer-latest.tar.gz
+cd aws-efa-installer
+./efa_installer.sh -y --skip-plugin --mpi=none
+
+# --- 4. fabtests matching the installed libfabric --------------------------
+cd "$work"
+curl -sSfLO https://github.com/ofiwg/libfabric/releases/download/v${fabtests_version}/fabtests-${fabtests_version}.tar.bz2
+echo "${fabtests_sha256}  fabtests-${fabtests_version}.tar.bz2" | sha256sum -c -
+tar xjf fabtests-${fabtests_version}.tar.bz2
+cd fabtests-${fabtests_version}
+./configure --prefix=/opt/fabtests --with-libfabric=/opt/amazon/efa LDFLAGS="-Wl,-rpath,/opt/amazon/efa/lib"
+make -j"$(nproc)"
+make install
+echo 'export PATH=/opt/amazon/efa/bin:/opt/fabtests/bin:$PATH' > /etc/profile.d/rig-path.sh
+
+touch /var/lib/rig-setup-done
+echo "rig setup complete"
